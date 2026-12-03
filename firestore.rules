@@ -1,0 +1,11 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Basic project access: any signed-in Firebase user, including anonymous
+    // guests, can read and write the chat data.
+    match /{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
