@@ -1,7 +1,7 @@
 export const environment = {
   production: true,
   firebase: {
-    apiKey: 'YOUR_NEW_API_KEY',
+    apiKey: 'AIzaSyDrZnoOLrhe0TfQOrtLDILPKEtYS2e2MX0',
     authDomain: 'webchat-personal.firebaseapp.com',
     projectId: 'webchat-personal',
     storageBucket: 'webchat-personal.firebasestorage.app',
