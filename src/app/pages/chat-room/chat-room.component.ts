@@ -179,7 +179,7 @@ export class ChatRoomComponent {
     this.msg.reset();
   }
 
-  setVal(message: any = '', timestamp: any, messages: any, senderType: any) {
+  setVal(message: any, timestamp: any, messages: any, senderType: any) {
     return setDoc(doc(messages, String(timestamp)), {
       msg: message,
       sender: this.user.id,
