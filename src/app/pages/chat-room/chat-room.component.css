@@ -152,3 +152,32 @@ button { cursor:pointer; }
   .message-form { min-height:50px; border-radius:16px; }
   .send-button { width:40px; height:40px; border-radius:13px; }
 }
+
+/* Message elements are rendered dynamically by append(), so deep selectors are required. */
+:host ::ng-deep .message-row {
+  display:flex; align-items:flex-end; gap:10px; width:100%; margin:0 0 22px;
+}
+:host ::ng-deep .message-start { justify-content:flex-start; }
+:host ::ng-deep .message-end { justify-content:flex-end; }
+:host ::ng-deep .message-avatar {
+  display:grid; place-items:center; flex:0 0 34px; width:34px; height:34px;
+  border-radius:50%; color:#fff; background:linear-gradient(145deg,#9bc7ff,#4f8ef0);
+  font-size:12px; font-weight:750;
+}
+:host ::ng-deep .message-content { display:flex; flex-direction:column; max-width:min(72%,560px); }
+:host ::ng-deep .message-sender {
+  margin:0 0 6px 3px; color:#37324b; font-size:12px; font-weight:750;
+}
+:host ::ng-deep .message-stack { display:flex; flex-direction:column; gap:7px; }
+:host ::ng-deep .message-bubble {
+  display:block; width:fit-content; max-width:100%; padding:12px 16px;
+  border-radius:17px; font-size:14px; line-height:1.5; overflow-wrap:anywhere;
+}
+:host ::ng-deep .message-other { color:#252139; background:#f1eff6; border-bottom-left-radius:5px; }
+:host ::ng-deep .message-own { margin-left:auto; color:#fff; background:linear-gradient(120deg,#8248f4,#5c2ce2); border-bottom-right-radius:5px; }
+:host ::ng-deep .legacy-message-image { display:block; max-width:min(300px,100%); max-height:220px; border-radius:12px; object-fit:cover; }
+@media (max-width:760px) {
+  :host ::ng-deep .message-content { max-width:82%; }
+  :host ::ng-deep .message-bubble { font-size:13px; padding:10px 13px; }
+  :host ::ng-deep .message-avatar { width:30px; height:30px; flex-basis:30px; }
+}
