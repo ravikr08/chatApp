@@ -82,13 +82,6 @@
   background: linear-gradient(145deg, #3478ff, #1643cb);
   box-shadow: 0 5px 12px rgba(37, 91, 220, .2);
 }
-.brand-mark img {
-  display: block;
-  width: 29px;
-  height: 29px;
-  object-fit: contain;
-  filter: brightness(0) invert(1);
-}
 
 .main-nav {
   display: flex;
@@ -142,7 +135,6 @@
   border-color: #9aa9d8;
   background: rgba(255,255,255,.72);
 }
-.login-icon { color: #2358df; font-size: 22px; line-height: 1; }
 .header-cta { min-width: 154px; }
 
 .hero {
@@ -230,7 +222,6 @@
 
 .hero-actions { margin-top: 48px; gap: 20px; }
 .hero-cta { min-width: 212px; min-height: 59px; border-radius: 18px; font-size: 18px; }
-.hero-cta span { font-size: 24px; font-weight: 400; }
 .button-guest {
   min-width: 190px;
   min-height: 59px;
@@ -250,7 +241,6 @@
   background: rgba(255,255,255,.7);
   box-shadow: 0 6px 15px rgba(55, 69, 125, .06);
 }
-.button-github svg { width: 23px; height: 23px; fill: currentColor; }
 
 .hero-art {
   min-height: 560px;
@@ -350,8 +340,7 @@
   .site-header { min-height: 70px; padding: 10px 16px; border-radius: 21px; gap: 12px; }
   .brand { gap: 9px; font-size: 22px; }
   .brand-mark { width: 40px; height: 40px; }
-  .brand-mark img { width: 25px; height: 25px; }
-  .main-nav { display: none; }
+    .main-nav { display: none; }
   .header-actions { gap: 9px; margin-left: auto; }
   .button { min-height: 43px; padding: 0 15px; border-radius: 14px; font-size: 14px; }
   .button-login { min-width: auto; }
@@ -381,12 +370,10 @@
   .site-header { padding: 9px 10px; }
   .brand { font-size: 19px; }
   .brand-mark { width: 36px; height: 36px; }
-  .brand-mark img { width: 22px; height: 22px; }
-  .header-actions { gap: 7px; }
+    .header-actions { gap: 7px; }
   .button { min-height: 39px; padding: 0 11px; font-size: 12px; border-radius: 12px; }
   .button-login { gap: 5px; }
-  .login-icon { font-size: 17px; }
-  .hero { padding: 50px 2% 0; }
+    .hero { padding: 50px 2% 0; }
   .eyebrow { padding: 8px 14px; font-size: 13px; }
   .eyebrow span { font-size: 21px; }
   .hero h1 { font-size: clamp(38px, 10vw, 49px); letter-spacing: -2px; }
@@ -406,3 +393,14 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
+
+/* CSS-built chat mark keeps the logo crisp without relying on a fragile image asset. */
+.brand-chat {
+  position:relative; display:flex; align-items:center; justify-content:center; gap:3px;
+  width:25px; height:20px; border-radius:7px; background:#fff;
+}
+.brand-chat::after {
+  content:""; position:absolute; right:3px; bottom:-4px; width:7px; height:7px;
+  background:#fff; transform:skewY(-35deg); border-radius:1px;
+}
+.brand-chat i { position:relative; z-index:1; width:3px; height:3px; border-radius:50%; background:#2860df; }
