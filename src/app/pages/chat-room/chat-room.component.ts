@@ -1,339 +1,260 @@
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
+import { FormBuilder, FormGroup } from '@angular/forms';
+import {
+  collection,
+  doc,
+  onSnapshot,
+  query,
+  setDoc
+} from 'firebase/firestore';
+import { onAuthStateChanged } from 'firebase/auth';
+import { Router } from '@angular/router';
 
-import { FormBuilder, Validators, FormGroup, FormControl, ReactiveFormsModule, FormsModule } from '@angular/forms';
-import { doc, onSnapshot, Firestore, getFirestore, collection, setDoc, getDocs, query, where, deleteDoc, orderBy, } from "firebase/firestore";
-import { initializeApp } from 'firebase/app';
-import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
-
-import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged } from "firebase/auth";
-
+import { FirebaseService } from 'src/app/services/firebase.service';
 import { UserDetailsService } from 'src/app/services/user-details.service';
-
-
 
 @Component({
   selector: 'app-chat-room',
   templateUrl: './chat-room.component.html',
   styleUrls: ['./chat-room.component.css']
 })
-export class ChatRoomComponent implements OnInit {
-
+export class ChatRoomComponent {
   srch: FormGroup;
   msg: FormGroup;
   grp: FormGroup;
   users: any = [];
   contacts: any = [];
-  isSearching: boolean = false;
+  isSearching = false;
   searchResults: any = [];
   user: any = {};
   activeUser: any = {};
   allConvId: any = [];
-  activeConvId: any; //active conversation ID
+  activeConvId: any;
   badgeCount: any = {};
   badgeId: any = [];
-  groupShow: Boolean = false;
-  groups: any = []
-
-
-  firebaseConfig = {
-    apiKey: "AIzaSyAlhFbfKaRavsaNsmZ-_BX6EwC6AZqsLWE",
-    authDomain: "chat-app-b93a4.firebaseapp.com",
-    databaseURL: "https://chat-app-b93a4-default-rtdb.firebaseio.com",
-    projectId: "chat-app-b93a4",
-    storageBucket: "chat-app-b93a4.appspot.com",
-    messagingSenderId: "374517068943",
-    appId: "1:374517068943:web:fea1b5f3afbf2dafe66cfa"
-  }
-
-
-  app = initializeApp(this.firebaseConfig);
-
-  db = getFirestore(this.app);
-
-  storage = getStorage(this.app)
-
+  groupShow = false;
+  groups: any = [];
   mainList: any = [];
   mainMsgList: any = {};
+  i = 0;
+  timer: any;
+  temp: any = [];
 
+  private get db() {
+    return this.firebase.db;
+  }
 
-
-  constructor(private fb: FormBuilder, public ud: UserDetailsService) {
-    this.msg = this.fb.group({
-      msgInp: [''],
-      file: ['']
-    })
-    this.srch = this.fb.group({
-      srchInp: ['']
-    })
+  constructor(
+    private fb: FormBuilder,
+    private firebase: FirebaseService,
+    public ud: UserDetailsService,
+    private router: Router
+  ) {
+    this.msg = this.fb.group({ msgInp: [''] });
+    this.srch = this.fb.group({ srchInp: [''] });
     this.grp = this.fb.group({
       grpName: [''],
-      grpFile: [''],
       members: ['']
-    })
+    });
 
+    onAuthStateChanged(this.firebase.auth, (authUser) => {
+      if (!authUser) {
+        this.router.navigate(['']);
+        return;
+      }
 
-    let userDetails = ud.getUser();
+      const profile = authUser.providerData[0];
+      if (!profile) {
+        this.router.navigate(['']);
+        return;
+      }
 
-
-
-    let loadUser = new Promise<any>((resolve, reject) => {
-      const auth = getAuth();
-      onAuthStateChanged(auth, (user) => {
-        if (user) {
-          resolve(user);
-        } else {
-          // // console.log('user logged out');
-          reject('error')
-        }
-      })
-    })
-
-
-    loadUser.then((user) => {
-      ud.setUser(user.providerData[0], user.uid);
-      userDetails = ud.getUser();
-      this.user = userDetails;
+      this.ud.setUser(profile, authUser.uid);
+      this.user = this.ud.getUser();
       this.activeUser = this.user;
-      this.getUsers()
+
+      this.getUsers();
       this.getContacts();
-    }).then(() => {
-      const Q = query(collection(this.db, `convId`));
-      const unsb = onSnapshot(Q, query => {
-        let lst: any = [];
-        query.docChanges().forEach((changes) => {
-          let d = changes.doc.data();
-          // // console.log(d['members']);
-          if (changes.type == "added") {
-            this.allConvId.push(changes.doc.id)
-            // // console.log(this.allConvId);
 
-            if (d['members'] != undefined && d['members'].includes(this.user.id)) {
-              // console.log('this convId has myuser');
-              if (changes.doc.id.includes('group')) {
-                // // console.log('this is group');
-                this.addGroup(changes.doc.id, changes.doc.data()).then(() => {
-                  this.sync(changes.doc.id);
-                })
-              } else {
-                this.getNewContact(changes.doc.id).then(() => {
-                  this.sync(changes.doc.id)
-                })
-              }
-            }
+      const conversations = query(collection(this.db, 'convId'));
+      onSnapshot(conversations, (snapshot) => {
+        snapshot.docChanges().forEach((change) => {
+          if (change.type !== 'added') return;
+
+          const data = change.doc.data();
+          const conversationId = change.doc.id;
+          this.allConvId.push(conversationId);
+
+          if (!data['members']?.includes(this.user.id)) return;
+
+          if (conversationId.includes('group')) {
+            this.addGroup(conversationId, data).then(() => {
+              this.sync(conversationId);
+            });
           } else {
-            // console.log('convId is either modified(rewrites) or removed');
-
+            this.getNewContact(conversationId).then(() => {
+              this.sync(conversationId);
+            });
           }
         });
       });
-    })
-
+    });
   }
 
   getUsers() {
-    const q = query(collection(this.db, "users"));
-    const unsubscribe = onSnapshot(q, querySnapshot => {
-      const list1: any = [];
-      let lst: any = [];
-      querySnapshot.forEach((doc) => {
-        let d = doc.data();
-        list1.push(d);
-        lst.push(doc.id)
-        this.users = lst;
+    const q = query(collection(this.db, 'users'));
+    onSnapshot(q, (snapshot) => {
+      const list: any[] = [];
+      const ids: string[] = [];
+      snapshot.forEach((userDoc) => {
+        list.push(userDoc.data());
+        ids.push(userDoc.id);
       });
-      this.mainList = list1;
+      this.users = ids;
+      this.mainList = list;
     });
-
   }
-
-
-
 
   getBadgeCount() {
-    const q1 = query(collection(this.db, `users/${this.user.id}/badgeCount`));
-    // // console.log(this.user.id);
-
-    const unsbs = onSnapshot(q1, query => {
-      let lst: any = {};
-      query.forEach((changes) => {
-        let d = changes.id;
-        lst[d] = changes.data()['value'];
+    const q = query(collection(this.db, `users/${this.user.id}/badgeCount`));
+    onSnapshot(q, (snapshot) => {
+      const counts: any = {};
+      snapshot.forEach((item) => {
+        counts[item.id] = item.data()['value'];
       });
-      // console.log('badge count', lst);
-      this.badgeCount = lst;
-      this.badgeId = Object.keys(this.badgeCount)
-    })
+      this.badgeCount = counts;
+      this.badgeId = Object.keys(counts);
+    });
   }
 
-
-
-
-  i = 0;
   sync(convId: any) {
-    let id = convId;
-    this.badgeCount[id] = 0;
+    this.badgeCount[convId] = 0;
+    const messages = query(collection(this.db, `message/${convId}/messages`));
 
-    let q1 = query(collection(this.db, `message/${convId}/messages`));
-    let unsubs = onSnapshot(q1, async querySnapshot => {
-      let msgLst: any = [];
-      await querySnapshot.docChanges().forEach(async (changes) => {
-        let d = changes.doc.data();
-        msgLst.push(d);
-        // // console.log(d);
+    onSnapshot(messages, (snapshot) => {
+      const changedMessages = snapshot.docChanges()
+        .filter((change) => change.type === 'added')
+        .map((change) => change.doc.data());
 
-      })
-      // console.log('syncronized');
+      if (!changedMessages.length) return;
 
       if (this.mainMsgList[convId]) {
-        if (id == this.activeConvId) {
-          this.mainMsgList[convId].push(msgLst[0])
-          // console.log(id, this.activeConvId);
-        } else {
-          this.badgeCount[id]++;
-          const studentRef = collection(this.db, `users/${this.user.id}/badgeCount`);
-          setDoc(doc(studentRef, id), {
-            value: this.badgeCount[id]
-          });
-          this.mainMsgList[convId].push(msgLst[0]);
-          // console.log(this.badgeCount[id]);
-        }
+        changedMessages.forEach((message: any) => {
+          if (convId !== this.activeConvId) {
+            this.badgeCount[convId] = (this.badgeCount[convId] || 0) + 1;
+            const badgeRef = collection(this.db, `users/${this.user.id}/badgeCount`);
+            setDoc(doc(badgeRef, convId), { value: this.badgeCount[convId] });
+          }
+          this.mainMsgList[convId].push(message);
+        });
       } else {
-        this.mainMsgList[convId] = msgLst;
+        this.mainMsgList[convId] = changedMessages;
       }
-      this.setScreen(id);
-      return msgLst;
-    });
-    // // console.log(this.mainMsgList);
-    // console.log(this.badgeCount);
-    this.getBadgeCount()
-  }
 
-  ngOnInit(): void { }
+      this.setScreen(convId);
+    });
+
+    this.getBadgeCount();
+  }
 
   getContacts() {
-    const q2 = query(collection(this.db, `users/${this.user.id}/contacts`));
-    const unsub = onSnapshot(q2, querySnapshot => {
-      let Lst: any = [];
-      querySnapshot.forEach((doc) => {
-        let d = doc.data();
-        Lst.push(d['contactDetails']);
+    const q = query(collection(this.db, `users/${this.user.id}/contacts`));
+    onSnapshot(q, (snapshot) => {
+      const list: any[] = [];
+      snapshot.forEach((contact) => {
+        list.push(contact.data()['contactDetails']);
       });
-      this.contacts = Lst;
+      this.contacts = list;
     });
   }
 
-
   send() {
-    let date = new Date;
-    let val = date.getTime();
-    const studentRef = collection(this.db, `message/${this.activeConvId}/messages`);
-    let msg = this.msg.value.msgInp?this.msg.value.msgInp.trim():'';
-    let file = this.showimg;
-    if (file != '') {
-      console.log(this.msg.value, file)
-      let r = ref(this.storage, 'myImg/' + file.name);
-      uploadBytes(r, file).then((snapshot) => {
-        console.log('Uploaded a blob or file!');
-      }).then(() => {
-        getDownloadURL(r)
-          .then((url) => {
-            this.setVal(msg, val, studentRef, "user", url);
-          })
-      })
-    }else if(msg != ''){
-      this.setVal(msg, val, studentRef, "user");
-    }
+    const message = this.msg.value.msgInp?.trim() || '';
+    if (!message || !this.activeConvId) return;
+
+    const timestamp = Date.now();
+    const messages = collection(this.db, `message/${this.activeConvId}/messages`);
+
+    this.setVal(message, timestamp, messages, 'user');
     this.msg.reset();
-    const preview = document.getElementById('showImg');
-    preview?.style.setProperty('visibility', 'hidden')
   }
 
-  setVal(x: any='', y: any, studentRef: any, usr: any, img: any = '') {
-    setDoc(doc(studentRef, String(y)), {
-      msg: x,
+  setVal(message: any, timestamp: any, messages: any, senderType: any) {
+    return setDoc(doc(messages, String(timestamp)), {
+      msg: message,
       sender: this.user.id,
       name: this.user.name,
       reciever: this.activeUser.id,
-      imgPath: img
+      imgPath: ''
     });
-    return false;
   }
 
-  append(el: any, txt: any, n: any, msg: any, a: any, b: any, name: any, sender: any, img: any) {
-    let imgage = ``
-    let pic = ''
-    let Name = ''
-    let message = ''
+  append(el: any, alignment: any, shade: any, msg: any, left: any, right: any, name: any, sender: any, img: any) {
+    let imageMarkup = '';
+    let profileMarkup = '';
+    let nameMarkup = '';
+    let messageMarkup = '';
+
     for (let i = 0; i < this.mainList.length; i++) {
-      if (this.mainList[i].id.includes(sender) && sender != this.user.id) {
-        pic = this.mainList[i].pic;
-        pic = `<img src=${pic} style = "width: 35px; height: 35px; border-radius:35px;">`
+      if (this.mainList[i].id?.includes(sender) && sender !== this.user.id) {
+        profileMarkup = `<img src="${this.mainList[i].pic}" style="width:35px;height:35px;border-radius:35px;">`;
       }
     }
-    if (name != '') {
-      Name = `<li style="color: rgb(129, 129, 129);font-size: 12px;display: block;margin: 10px 0px 0px 10px;" > ${name} </li>`
-    }
-    if (img != '') {
-      imgage = `<img style='width:300px; height:180px; margin-top:10px; border: solid grey 1px' src = ${img}>`
-    }
-    if (msg != '' && msg != null) {
-      message = `<span style="background-color: rgb(${n},${n}, ${n});padding:10px;display: flex;align-items: center;max-width: 450px;min-width:60px; width: fit-content;border-radius: ${b}px 10px ${a}px 10px;">${msg} </span>`
+
+    if (name) {
+      nameMarkup = `<li style="color:rgb(129,129,129);font-size:12px;display:block;margin:10px 0 0 10px;">${name}</li>`;
     }
 
+    // Continue displaying images from older conversations, but new image uploads are disabled.
+    if (img) {
+      imageMarkup = `<img style="width:300px;height:180px;margin-top:10px;border:solid grey 1px" src="${img}">`;
+    }
 
-    el.innerHTML += `<div style='width:100%; height:fit-content; display:flex; align-items:center; justify-content: flex-${txt};margin: 0px 0px 0px ${a}px;'>
-    <div style='position:relative; right:10px;bottom:0px;'>${pic}</div>
-    <div style=''>
-    ${Name}
-        <p style="display: flex;flex-direction:column ;align-items: flex-${txt};line-height: 1;margin:0 0 0px 0;box-sizing: border-box; min-height: 45px; ">
-        ${imgage}
-        ${message}
+    if (msg) {
+      messageMarkup = `<span style="background-color:rgb(${shade},${shade},${shade});padding:10px;display:flex;align-items:center;max-width:450px;min-width:60px;width:fit-content;border-radius:${right}px 10px ${left}px 10px;">${msg}</span>`;
+    }
+
+    el.innerHTML += `<div style="width:100%;height:fit-content;display:flex;align-items:center;justify-content:flex-${alignment};margin:0 0 0 ${left}px;">
+      <div style="position:relative;right:10px;bottom:0;">${profileMarkup}</div>
+      <div>
+        ${nameMarkup}
+        <p style="display:flex;flex-direction:column;align-items:flex-${alignment};line-height:1;margin:0;box-sizing:border-box;min-height:45px;">
+          ${imageMarkup}
+          ${messageMarkup}
         </p>
-    </div>
-    </div>`
+      </div>
+    </div>`;
     el.scrollTop = el.scrollHeight;
   }
 
-
   activeUsr(usr: any) {
-    this.deactiveAll().then(
-      () => {
-        let usr1 = document.getElementById(usr.id)
-        this.activeUser = usr;
-        usr1?.classList.add('active');
-        let scr = document.getElementById('chat-screen');
-        if (this.activeUser.id > this.user.id) {
-          this.activeConvId = this.activeUser.id.slice(0, 7) + this.user.id.slice(0, 7)
-        } else {
-          this.activeConvId = this.user.id.slice(0, 7) + this.activeUser.id.slice(0, 7)
-        }
+    this.deactiveAll().then(() => {
+      const userElement = document.getElementById(usr.id);
+      this.activeUser = usr;
+      userElement?.classList.add('active');
 
-        if (usr.id.includes('group')) {
-          this.activeConvId = usr.id;
-          this.setScreen(this.activeConvId);
-          this.badgeCount[this.activeConvId] = 0;
-          const Ref = collection(this.db, `users/${this.user.id}/badgeCount`);
-          setDoc(doc(Ref, this.activeConvId), {
-            value: this.badgeCount[this.activeConvId]
-          });
-        } else {
-          this.setScreen(this.activeConvId);
-          this.badgeCount[this.activeConvId] = 0;
-          const Ref = collection(this.db, `users/${this.user.id}/badgeCount`);
-          setDoc(doc(Ref, this.activeConvId), {
-            value: this.badgeCount[this.activeConvId]
-          });
-          if (!this.allConvId.includes(this.activeConvId)) {
-            const studentRef = collection(this.db, `convId`);
-            setDoc(doc(studentRef, this.activeConvId), {
-              members: [this.user.id, this.activeUser.id]
-            });
-          }
-        }
+      if (usr.id.includes('group')) {
+        this.activeConvId = usr.id;
+      } else if (this.activeUser.id > this.user.id) {
+        this.activeConvId = this.activeUser.id.slice(0, 7) + this.user.id.slice(0, 7);
+      } else {
+        this.activeConvId = this.user.id.slice(0, 7) + this.activeUser.id.slice(0, 7);
       }
-    )
-  }
 
+      this.setScreen(this.activeConvId);
+      this.badgeCount[this.activeConvId] = 0;
+
+      const badgeRef = collection(this.db, `users/${this.user.id}/badgeCount`);
+      setDoc(doc(badgeRef, this.activeConvId), { value: 0 });
+
+      if (!usr.id.includes('group') && !this.allConvId.includes(this.activeConvId)) {
+        const conversations = collection(this.db, 'convId');
+        setDoc(doc(conversations, this.activeConvId), {
+          members: [this.user.id, this.activeUser.id]
+        });
+      }
+    });
+  }
 
   async deactiveAll() {
     for (let i = 0; i < this.contacts.length; i++) {
@@ -343,161 +264,100 @@ export class ChatRoomComponent implements OnInit {
 
   setScreen(id: any) {
     setTimeout(() => {
-      let el: any = document.getElementById('chat-screen');
-      if (id == this.activeConvId && this.activeUser.id != this.user.id) {
-        el.innerHTML = '';
-        if (!this.activeConvId.includes('group')) {
-          let data = this.mainMsgList[this.activeConvId];
-          console.log('img', data);
-          for (let i = 0; i < data.length; i++) {
-            if (data[i].reciever == `${this.user.id}`) {
-              let pic = this.activeUser.pic;
-              pic = `<img src=${pic} style = "width: 35px; height: 35px; border-radius:35px;">`
-              this.append(el, "start", 220, data[i].msg, 10, 0, data[i].name, data[i].sender, data[i].imgPath)
-            } else if (data[i].sender == `${this.user.id}`) {
-              this.append(el, "end", 240, data[i].msg, 0, 10, '', data[i].sender, data[i].imgPath);
-            }
+      const element: any = document.getElementById('chat-screen');
+      if (!element || id !== this.activeConvId || this.activeUser.id === this.user.id) return;
+
+      element.innerHTML = '';
+      const messages = this.mainMsgList[id] || [];
+
+      for (let i = 0; i < messages.length; i++) {
+        const message = messages[i];
+        if (!id.includes('group')) {
+          if (message.reciever === this.user.id) {
+            this.append(element, 'start', 220, message.msg, 10, 0, message.name, message.sender, message.imgPath);
+          } else if (message.sender === this.user.id) {
+            this.append(element, 'end', 240, message.msg, 0, 10, '', message.sender, message.imgPath);
           }
-        } else {
-          let data = this.mainMsgList[this.activeConvId];
-          for (let i = 0; i < data.length; i++) {
-            if (data[i].reciever == `${this.activeConvId}` && data[i].sender != `${this.user.id}`) {
-              let pic = '';
-              this.append(el, "start", 220, data[i].msg, 10, 0, data[i].name, data[i].sender, data[i].imgPath)
-            } else if (data[i].sender == `${this.user.id}`) {
-              this.append(el, "end", 240, data[i].msg, 0, 10, '', data[i].sender, data[i].imgPath)
-            }
-          }
+        } else if (message.reciever === id && message.sender !== this.user.id) {
+          this.append(element, 'start', 220, message.msg, 10, 0, message.name, message.sender, message.imgPath);
+        } else if (message.sender === this.user.id) {
+          this.append(element, 'end', 240, message.msg, 0, 10, '', message.sender, message.imgPath);
         }
       }
     }, 10);
   }
 
-  timer: any;
-  searchUser(x: any) {
-    if (x.value != '') {
-      clearTimeout(this.timer)
+  searchUser(input: any) {
+    if (input.value !== '') {
+      clearTimeout(this.timer);
       this.timer = setTimeout(() => {
-        this.searchResults = []
-        for (let i = 0; i < this.mainList.length; i++) {
-          if (this.mainList[i].name.toLowerCase().includes(x.value)) {
-            this.searchResults.push(this.mainList[i])
-          }
-        }
-      }, 800);
+        this.searchResults = this.mainList.filter((user: any) =>
+          user.name?.toLowerCase().includes(input.value.toLowerCase())
+        );
+      }, 300);
     } else {
-      this.searchResults = []
+      this.searchResults = [];
     }
     return false;
   }
 
-  addContact(x: any) {
+  addContact(user: any) {
     this.isSearching = false;
-    const studentRef = collection(this.db, `users/${this.user.id}/contacts`);
-    setDoc(doc(studentRef, String(x.id)), {
-      contactDetails: x
-    });
+    const contacts = collection(this.db, `users/${this.user.id}/contacts`);
+    return setDoc(doc(contacts, String(user.id)), { contactDetails: user });
   }
 
-
-  async addGroup(x: any, details: any) {
-    // console.log('workjing fine till here');
-    const studentRef = collection(this.db, `users/${this.user.id}/contacts`);
-    await setDoc(doc(studentRef, String(x)), {
-      contactDetails: details,
-    });
+  async addGroup(groupId: any, details: any) {
+    const contacts = collection(this.db, `users/${this.user.id}/contacts`);
+    await setDoc(doc(contacts, String(groupId)), { contactDetails: details });
   }
-
-
 
   async getNewContact(convId: any) {
-    let cont = this.contacts;
-    let users = this.mainList;
-    let st = true;
-    for (let i = 0; i < cont.length; i++) {
-      if (convId.includes(cont[i].id.slice(0, 7))) {
-        st = false;
-      }
-    }
-    if (st) {
-      for (let i = 0; i < users.length; i++) {
-        // console.log(users);
-        if (convId.includes(users[i].id.slice(0, 7)) && this.user.id != users[i].id) {
-          // console.log('new user');
-          this.addContact(users[i]);
-        }
-      }
-    }
+    const alreadyAdded = this.contacts.some((contact: any) =>
+      convId.includes(contact.id.slice(0, 7))
+    );
+    if (alreadyAdded) return;
+
+    const matchingUser = this.mainList.find((user: any) =>
+      convId.includes(user.id.slice(0, 7)) && this.user.id !== user.id
+    );
+    if (matchingUser) await this.addContact(matchingUser);
   }
 
-  temp: any = []
-  checked(name: any, usr: any) {
-    name = document.getElementById(name);
-    if (name && !name.checked) {
-      this.temp.push(usr.id)
-      return name.checked = true;
+  checked(name: any, user: any) {
+    const checkbox: any = document.getElementById(name);
+    if (!checkbox) return false;
+
+    if (!checkbox.checked) {
+      this.temp.push(user.id);
+      checkbox.checked = true;
+    } else {
+      this.temp = this.temp.filter((id: string) => id !== user.id);
+      checkbox.checked = false;
     }
-    else {
-      this.temp.pop(usr.id)
-      return name.checked = false;
-    }
+    return checkbox.checked;
   }
 
-  async createGroup(e: any) {
-    this.temp.push(this.user.id)
-    this.grp.patchValue({
-      members: this.temp,
-    });
-    let value = this.grp.value;
-    let groupId = 'group' + this.user.id.slice(0, 6) + Math.random().toString().slice(2, 8)
+  async createGroup() {
+    const groupName = this.grp.value.grpName?.trim();
+    if (!groupName) return;
 
-    let file = e.target[1].files[0];
-    console.log(file);
+    const members = Array.from(new Set([...this.temp, this.user.id]));
+    const groupId = 'group' + this.user.id.slice(0, 6) + Math.random().toString().slice(2, 8);
+    const conversations = collection(this.db, 'convId');
 
-    let r = ref(this.storage, 'myImg/' + file.name);
-    uploadBytes(r, file).then((snapshot) => {
-      console.log('Uploaded a blob or file!');
-    }).then(() => {
-      getDownloadURL(r)
-        .then((url) => {
-          const Ref = collection(this.db, `convId`);
-          setDoc(doc(Ref, String(groupId)), {
-            name: this.grp.value.grpName,
-            id: groupId,
-            pic: url,
-            members: this.grp.value.members,
-          });
-          this.grp.reset()
-          this.temp = []
-        })
-    })
-
-    this.groupShow = false;
-  }
-
-  showimg: any = ``
-  showFile(e: any) {
-    const preview = document.getElementById('showImg');
-    const file = e.target.files[0];
-
-    this.showimg = file;
-    console.log(this.msg.value.file);
-
-    const reader = new FileReader();
-    console.log(preview);
-
-    reader.addEventListener("load", function () {
-      // convert image file to base64 string
-      preview?.setAttribute('src', `${reader.result}`)
-      preview?.style.setProperty('visibility', 'visible')
-      console.log(preview);
-    }, false);
-
-    if (file) {
-      reader.readAsDataURL(file);
+    try {
+      await setDoc(doc(conversations, groupId), {
+        name: groupName,
+        id: groupId,
+        members
+      });
+      this.grp.reset();
+      this.temp = [];
+      this.groupShow = false;
+    } catch (error) {
+      console.error('Unable to create group:', error);
+      alert('Unable to create group. Please try again.');
     }
-
   }
 }
-
-
