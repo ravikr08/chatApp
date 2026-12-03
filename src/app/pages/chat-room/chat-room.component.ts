@@ -105,6 +105,15 @@ export class ChatRoomComponent {
     });
   }
 
+  getInitials(name: string): string {
+    const value = (name || 'User').trim();
+    if (value.toLowerCase().startsWith('group')) return value.slice(0, 1).toUpperCase();
+    const parts = value.split(/\\s+/).filter(Boolean);
+    return parts.length > 1
+      ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+      : value.slice(0, 1).toUpperCase();
+  }
+
   getUsers() {
     const q = query(collection(this.db, 'users'));
     onSnapshot(q, (snapshot) => {
@@ -199,33 +208,27 @@ export class ChatRoomComponent {
     let nameMarkup = '';
     let messageMarkup = '';
 
-    for (let i = 0; i < this.mainList.length; i++) {
-      if (this.mainList[i].id?.includes(sender) && sender !== this.user.id) {
-        profileMarkup = `<img src="${this.mainList[i].pic}" style="width:35px;height:35px;border-radius:35px;">`;
-      }
+    if (sender !== this.user.id && name) {
+      profileMarkup = `<span class="message-avatar">${this.getInitials(name)}</span>`;
     }
 
     if (name) {
-      nameMarkup = `<li style="color:rgb(129,129,129);font-size:12px;display:block;margin:10px 0 0 10px;">${name}</li>`;
+      nameMarkup = `<li class="message-sender">${name}</li>`;
     }
 
-    // Continue displaying images from older conversations, but new image uploads are disabled.
     if (img) {
-      imageMarkup = `<img style="width:300px;height:180px;margin-top:10px;border:solid grey 1px" src="${img}">`;
+      imageMarkup = `<img class="legacy-message-image" src="${img}" alt="Shared image">`;
     }
 
     if (msg) {
-      messageMarkup = `<span style="background-color:rgb(${shade},${shade},${shade});padding:10px;display:flex;align-items:center;max-width:450px;min-width:60px;width:fit-content;border-radius:${right}px 10px ${left}px 10px;">${msg}</span>`;
+      messageMarkup = `<span class="message-bubble ${alignment === 'end' ? 'message-own' : 'message-other'}">${msg}</span>`;
     }
 
-    el.innerHTML += `<div style="width:100%;height:fit-content;display:flex;align-items:center;justify-content:flex-${alignment};margin:0 0 0 ${left}px;">
-      <div style="position:relative;right:10px;bottom:0;">${profileMarkup}</div>
-      <div>
+    el.innerHTML += `<div class="message-row message-${alignment}">
+      ${profileMarkup}
+      <div class="message-content">
         ${nameMarkup}
-        <p style="display:flex;flex-direction:column;align-items:flex-${alignment};line-height:1;margin:0;box-sizing:border-box;min-height:45px;">
-          ${imageMarkup}
-          ${messageMarkup}
-        </p>
+        <div class="message-stack">${imageMarkup}${messageMarkup}</div>
       </div>
     </div>`;
     el.scrollTop = el.scrollHeight;

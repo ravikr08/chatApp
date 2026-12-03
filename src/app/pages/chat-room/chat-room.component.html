@@ -1,84 +1,118 @@
- <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-<div class="container">
-    <div class="inner">
-        <div class="left">
-            <div class="user-details">
-                <div class="username">
-                    <img src="{{user.photoUrl}}" alt="profile">
-                    <h2>{{user.name}}</h2>
-                    <small *ngIf="user.isGuest" class="guest-label">Guest session</small>
-                </div>
-                <div class="add-user">
-                    <form class="form2" [formGroup]="srch">
-                        <div class="form-group">
-                            <input #usrSrch formControlName="srchInp" type="text" (keyup)="searchUser(usrSrch)" id="addUsr" placeholder="search people" (click)="isSearching = true">
-                        </div>
-                    </form>
-                </div>
-                <div class="group">
-                    <button type="button" (click)="groupShow = true">new group</button>
-                </div>
-            </div>
-            <div class="contacts" *ngIf="!isSearching">
-                <ul *ngFor="let x of contacts">
-                    <li id="{{x.id}}" *ngIf="x.id != user.id" class="users" (click)="activeUsr(x)"><img src="{{x.pic}}" alt="">{{x.name}}</li>
-                    <span *ngFor="let y of badgeId">
-                        <div class="count" *ngIf="y.includes(x.id.slice(0,7)) && badgeCount[y]>0 && !y.includes('group')">{{badgeCount[y]}}</div>
-                        <div class="count" *ngIf="y.includes(x.id) && badgeCount[y]>0 && y.includes('group')">{{badgeCount[y]}}</div>
-                    </span>
-                </ul>
-            </div>
-            <div class="srch-rslt-box" *ngIf="isSearching">
-                <img src="/assets/close icon.png" alt="" (click)="isSearching=false">
-                <ul *ngFor="let x of searchResults">
-                    <li id="{{x.id}}" *ngIf="x.id != user.id" class="users" (click)="addContact(x)"><img src="{{x.pic}}" alt="">{{x.name}}</li>
-                </ul>
-            </div>
-        </div>
-        <div class="right">
-            <div class="header" *ngIf="user.id != activeUser.id">
-                <img src="{{activeUser.pic}}" alt="profile" id="active-profile">
-                <h2>{{activeUser.name}}</h2>
-            </div>
-            <div class="chat-screen" id="chat-screen">
-                <div class="wlcm-scr" *ngIf="user.id == activeUser.id">
-                    <h1>welcome</h1>
-                    <hr><br>
-                    <img src="{{user.photoUrl}}" alt="profile">
-                    <br>
-                    <h1>{{user.name}}</h1>
-                    <span *ngIf="user.isGuest">Guest session — no Google account connected</span><br *ngIf="user.isGuest">
-                    <span>{{user.email}}</span><br>
-                    <span>userId : {{user.id}}</span>
-                </div>
-            </div>
-            <div class="footer" *ngIf="user.id != activeUser.id" id="footer">
-                <form class="form" [formGroup]="msg" (ngSubmit)="send()">
-                    <div class="form-group">
-                        <input formControlName="msgInp" type="text" class="form-input" required autofocus>
-                        <input type="submit" value="send" class="send">
-                    </div>
-                </form>
-            </div>
-        </div>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand-row">
+      <div class="brand-mark">•••</div>
+      <span class="brand-name">webChat</span>
+      <span class="guest-pill" *ngIf="user.isGuest">✦ Guest Session</span>
     </div>
+
+    <div class="profile-card">
+      <div class="avatar avatar-purple">{{ getInitials(user.name) }}</div>
+      <div class="profile-copy">
+        <strong>{{ user.name }}</strong>
+        <span>{{ user.isGuest ? 'Guest session' : (user.email || 'Online') }}</span>
+      </div>
+      <span class="profile-menu">•••</span>
+    </div>
+
+    <div class="sidebar-tools">
+      <div class="search-wrap">
+        <span class="search-icon">⌕</span>
+        <form class="form2" [formGroup]="srch">
+          <input #usrSrch id="addUsr" type="text" formControlName="srchInp"
+            placeholder="Search people..." (keyup)="searchUser(usrSrch)"
+            (click)="isSearching = true">
+        </form>
+      </div>
+      <button class="new-group-btn" type="button" (click)="groupShow = true">
+        <span>♧</span> New Group
+      </button>
+    </div>
+
+    <div class="section-heading">{{ isSearching ? 'Search results' : 'Conversations' }}</div>
+    <div class="conversation-list" *ngIf="!isSearching">
+      <div class="conversation-item" *ngFor="let x of contacts">
+        <button *ngIf="x.id != user.id" [id]="x.id" class="conversation-select"
+          type="button" (click)="activeUsr(x)">
+          <span class="avatar" [ngClass]="x.id.includes('group') ? 'avatar-lilac' : 'avatar-blue'">
+            {{ getInitials(x.name) }}
+          </span>
+          <span class="conversation-copy">
+            <strong>{{ x.name }}</strong>
+            <small>{{ x.id.includes('group') ? 'Group conversation' : 'Open conversation' }}</small>
+          </span>
+        </button>
+        <span class="count" *ngFor="let y of badgeId"
+          [hidden]="!((y.includes(x.id.slice(0,7)) && !y.includes('group')) || (y.includes(x.id) && y.includes('group'))) || badgeCount[y] <= 0">
+          {{ badgeCount[y] }}
+        </span>
+      </div>
+    </div>
+
+    <div class="conversation-list search-results" *ngIf="isSearching">
+      <button class="close-search" type="button" (click)="isSearching=false">← Back to conversations</button>
+      <button class="conversation-select" *ngFor="let x of searchResults"
+        [id]="x.id" type="button" (click)="addContact(x)" [hidden]="x.id == user.id">
+        <span class="avatar avatar-blue">{{ getInitials(x.name) }}</span>
+        <span class="conversation-copy"><strong>{{ x.name }}</strong><small>Start a conversation</small></span>
+      </button>
+    </div>
+
+    <div class="sidebar-bottom"><span>⚙</span> Settings</div>
+  </aside>
+
+  <main class="chat-panel">
+    <header class="chat-header" *ngIf="user.id != activeUser.id">
+      <div class="avatar avatar-purple header-avatar">{{ getInitials(activeUser.name) }}</div>
+      <div class="header-copy">
+        <strong>{{ activeUser.name }}</strong>
+        <span>{{ activeUser.id?.includes('group') ? 'Group conversation' : 'Conversation' }}</span>
+      </div>
+      <!-- Voice and video calling are intentionally omitted. -->
+    </header>
+
+    <section class="chat-screen" id="chat-screen">
+      <div class="empty-state" *ngIf="user.id == activeUser.id">
+        <div class="empty-illustration"><span>✉</span></div>
+        <h1>Your conversations, all in one place</h1>
+        <p>Choose someone from your conversations or search for a person to start chatting.</p>
+        <div class="empty-user">
+          <div class="avatar avatar-purple">{{ getInitials(user.name) }}</div>
+          <div><strong>{{ user.name }}</strong><small>{{ user.isGuest ? 'Guest session' : (user.email || 'Signed in') }}</small></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="composer" *ngIf="user.id != activeUser.id">
+      <form class="message-form" [formGroup]="msg" (ngSubmit)="send()">
+        <input formControlName="msgInp" type="text" class="message-input"
+          placeholder="Type a message..." required autocomplete="off">
+        <button type="submit" class="send-button" aria-label="Send message">➤</button>
+      </form>
+    </div>
+  </main>
 </div>
-<div *ngIf="groupShow" class="grpShow">
-    <button type="button" (click)="groupShow = false; grp.reset(); temp = []">x</button>
+
+<div *ngIf="groupShow" class="modal-backdrop" (click)="groupShow = false">
+  <div class="group-modal" (click)="$event.stopPropagation()">
+    <button class="modal-close" type="button" aria-label="Close"
+      (click)="groupShow = false; grp.reset(); temp = []">×</button>
+    <h2>Create a group</h2>
+    <p>Give your group a name and choose its members.</p>
     <form [formGroup]="grp" (ngSubmit)="createGroup()">
-        <div class="form-group grp-inp">
-            <label for="grpName">Enter Group Name : </label>
-            <input id="grpName" formControlName="grpName" type="text" class="form-input" required autofocus>
+      <label for="grpName">Group name</label>
+      <input id="grpName" formControlName="grpName" type="text"
+        placeholder="e.g. Project team" required>
+      <div class="member-list">
+        <div class="member-row" *ngFor="let x of contacts" (click)="checked(x.id.slice(0,5),x)"
+          [hidden]="x.id.includes('group')">
+          <span class="avatar avatar-blue">{{ getInitials(x.name) }}</span>
+          <label>{{ x.name }}</label>
+          <input [id]="x.id.slice(0,5)" formControlName="members" type="checkbox"
+            [value]="x.id" (click)="$event.stopPropagation()">
         </div>
-        <div class="form-group members" *ngFor="let x of contacts" (click)="checked(x.id.slice(0,5),x)">
-            <div *ngIf="!x.id.includes('group')">
-                <img src="{{x.pic}}" alt="">
-                <label for="members">{{x.name}}</label>
-                <input id="{{x.id.slice(0,5)}}" formControlName="members" type="checkbox" class="form-input" [value]="x.id">
-            </div>
-        </div>
-        <div class="form-group">
-            <input type="submit" value="submit">
-        </div>
+      </div>
+      <button class="create-group-submit" type="submit">Create group</button>
     </form>
+  </div>
 </div>
