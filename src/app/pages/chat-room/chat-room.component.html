@@ -6,6 +6,7 @@
                 <div class="username">
                     <img src="{{user.photoUrl}}" alt="profile">
                     <h2>{{user.name}}</h2>
+                    <small *ngIf="user.isGuest" class="guest-label">Guest session</small>
                 </div>
                 <div class="add-user">
                     <form class="form2" [formGroup]="srch">
@@ -46,6 +47,7 @@
                     <img src="{{user.photoUrl}}" alt="profile">
                     <br>
                     <h1>{{user.name}}</h1>
+                    <span *ngIf="user.isGuest">Guest session — no Google account connected</span><br *ngIf="user.isGuest">
                     <span>{{user.email}}</span><br>
                     <span>userId : {{user.id}}</span>
                 </div>
