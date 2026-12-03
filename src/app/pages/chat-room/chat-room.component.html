@@ -63,7 +63,6 @@
 
   <main class="chat-panel">
     <header class="chat-header" *ngIf="user.id != activeUser.id">
-      <button class="mobile-back" type="button" aria-label="Back to conversations">←</button>
       <div class="avatar avatar-purple header-avatar">{{ getInitials(activeUser.name) }}</div>
       <div class="header-copy">
         <strong>{{ activeUser.name }}</strong>
