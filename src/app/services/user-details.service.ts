@@ -4,22 +4,17 @@ import { Injectable } from '@angular/core';
   providedIn: 'root'
 })
 export class UserDetailsService {
+  user: any = {};
 
-  constructor() {
-   
-   }
-
-  user:any ={
-  }
-
-  getUser(){
+  getUser() {
     return this.user;
   }
 
-  setUser(x:any,id:any){
+  setUser(profile: any, id: string, isGuest = false) {
     this.user.id = id;
-    this.user.name = x.displayName;
-    this.user.email = x.email;
-    this.user.photoUrl = x.photoURL;
+    this.user.name = profile.displayName || (isGuest ? 'Guest ' + id.slice(0, 6).toUpperCase() : 'User');
+    this.user.email = profile.email || '';
+    this.user.photoUrl = profile.photoURL || '';
+    this.user.isGuest = isGuest;
   }
 }

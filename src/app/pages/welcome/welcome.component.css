@@ -231,6 +231,16 @@
 .hero-actions { margin-top: 48px; gap: 20px; }
 .hero-cta { min-width: 212px; min-height: 59px; border-radius: 18px; font-size: 18px; }
 .hero-cta span { font-size: 24px; font-weight: 400; }
+.button-guest {
+  min-width: 190px;
+  min-height: 59px;
+  color: #3d4380;
+  border-color: #c9cbed;
+  border-radius: 18px;
+  background: rgba(239, 240, 255, .78);
+  box-shadow: 0 6px 15px rgba(55, 69, 125, .05);
+}
+.button-guest:hover { background: rgba(230, 232, 255, .95); }
 .button-github {
   min-width: 214px;
   min-height: 59px;
@@ -386,7 +396,7 @@
   .benefit strong { font-size: 14px; }
   .benefit small { font-size: 12px; }
   .hero-actions { flex-direction: column; gap: 12px; margin-top: 30px; }
-  .hero-cta, .button-github { width: min(100%, 270px); min-height: 52px; }
+  .hero-cta, .button-github, .button-guest { width: min(100%, 270px); min-height: 52px; }
   .hero-art { min-height: 300px; margin-top: 12px; }
   .hero-illustration { max-height: 320px; }
   .typing-bubble { width: 84px; height: 62px; gap: 8px; border-radius: 17px 17px 17px 4px; }
