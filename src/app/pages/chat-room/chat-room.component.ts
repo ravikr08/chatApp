@@ -63,13 +63,17 @@ export class ChatRoomComponent {
         return;
       }
 
-      const profile = authUser.providerData[0];
+      const profile = authUser.providerData[0] || {
+        displayName: authUser.displayName || (authUser.isAnonymous ? 'Guest ' + authUser.uid.slice(0, 6).toUpperCase() : 'User'),
+        email: authUser.email || '',
+        photoURL: authUser.photoURL || ''
+      };
       if (!profile) {
         this.router.navigate(['']);
         return;
       }
 
-      this.ud.setUser(profile, authUser.uid);
+      this.ud.setUser(profile, authUser.uid, authUser.isAnonymous);
       this.user = this.ud.getUser();
       this.activeUser = this.user;
 
