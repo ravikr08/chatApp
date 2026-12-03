@@ -1,13 +1,11 @@
 export const environment = {
+  production: true,
   firebase: {
-    projectId: 'chat-app-b93a4',
-    appId: '1:374517068943:web:fea1b5f3afbf2dafe66cfa',
-    databaseURL: 'https://chat-app-b93a4-default-rtdb.firebaseio.com',
-    storageBucket: 'chat-app-b93a4.appspot.com',
-    locationId: 'us-central',
-    apiKey: 'AIzaSyAlhFbfKaRavsaNsmZ-_BX6EwC6AZqsLWE',
-    authDomain: 'chat-app-b93a4.firebaseapp.com',
-    messagingSenderId: '374517068943',
-  },
-  production: true
+    apiKey: 'YOUR_NEW_API_KEY',
+    authDomain: 'webchat-personal.firebaseapp.com',
+    projectId: 'webchat-personal',
+    storageBucket: 'webchat-personal.firebasestorage.app',
+    messagingSenderId: '1005993046308',
+    appId: '1:1005993046308:web:2d53825e4fb8cdf2cd83b1'
+  }
 };
